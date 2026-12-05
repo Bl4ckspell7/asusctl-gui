@@ -117,7 +117,7 @@ jobs:
       - name: Create draft release
         if: ${{ ! inputs.dry_run }}
         # zizmor: ignore[superfluous-actions] — `gh` CLI is not in the flatpak container; this action runs via runner-injected node
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           draft: true
           tag_name: v${{ steps.ver.outputs.version }}
