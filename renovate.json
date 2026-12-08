@@ -10,7 +10,7 @@
   "prConcurrentLimit": 0,
   "prHourlyLimit": 0,
   "lockFileMaintenance": {
-    "description": "Refresh Cargo.lock once a week, all of Monday (UTC). The preset default 'before 4am on monday' is never hit: the scheduled workflow runs in the afternoon and starts hours late.",
+    "description": "Refresh Cargo.lock once a week, all of Monday (UTC). The preset default 'before 4am on monday' is rarely hit: the scheduled workflow starts hours late.",
     "enabled": true,
     "schedule": ["* * * * 1"]
   },
