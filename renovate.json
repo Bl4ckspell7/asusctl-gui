@@ -4,7 +4,9 @@
   "enabledManagers": ["cargo", "github-actions", "custom.regex"],
   "minimumReleaseAge": "5 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "prConcurrentLimit": 0,
   "prHourlyLimit": 0,
   "lockFileMaintenance": {
