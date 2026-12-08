@@ -2,7 +2,10 @@ name: renovate
 
 on:
   schedule:
-    - cron: "23 14 * * *"
+    # Twice a day from just after midnight UTC: GitHub starts scheduled runs
+    # hours late or drops them, and renovate.json's one-day schedules (Monday,
+    # the 1st) need a run that still lands on that day.
+    - cron: "23 0,12 * * *"
   workflow_dispatch:
     inputs:
       dryRun:
