@@ -113,12 +113,12 @@ impl AboutPage {
 
         let distro_row = adw::ActionRow::builder()
             .title("Distribution")
-            .subtitle(&backend::get_distro())
+            .subtitle(backend::get_distro())
             .build();
 
         let kernel_row = adw::ActionRow::builder()
             .title("Kernel Version")
-            .subtitle(&backend::get_kernel_version())
+            .subtitle(backend::get_kernel_version())
             .build();
 
         laptop_group.add(&model_row);
@@ -406,7 +406,7 @@ impl AboutPage {
 
             let row = adw::ActionRow::builder()
                 .title("Keyboard Brightness Levels")
-                .subtitle(&levels.join(", "))
+                .subtitle(levels.join(", "))
                 .build();
 
             group.add(&row);
@@ -418,7 +418,7 @@ impl AboutPage {
 
             let row = adw::ActionRow::builder()
                 .title("Aura Modes")
-                .subtitle(&modes.join(", "))
+                .subtitle(modes.join(", "))
                 .build();
 
             group.add(&row);

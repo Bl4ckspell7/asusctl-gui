@@ -225,12 +225,12 @@ impl PowerPage {
                 if *this.imp().refreshing.borrow() {
                     return;
                 }
-                if button.is_active() {
-                    if let Err(e) = backend::set_profile(profile_clone) {
-                        log::error!("Failed to set profile: {e}");
-                        show_backend_error(&this, "Couldn’t change the power profile", &e);
-                        this.reconcile_profiles_after_write_failure();
-                    }
+                if button.is_active()
+                    && let Err(e) = backend::set_profile(profile_clone)
+                {
+                    log::error!("Failed to set profile: {e}");
+                    show_backend_error(&this, "Couldn’t change the power profile", &e);
+                    this.reconcile_profiles_after_write_failure();
                 }
             });
 

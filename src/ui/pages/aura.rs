@@ -184,12 +184,12 @@ impl AuraPage {
                 if *this.imp().refreshing.borrow() {
                     return;
                 }
-                if button.is_active() {
-                    if let Err(e) = backend::set_keyboard_brightness(level_clone) {
-                        log::error!("Failed to set brightness: {e}");
-                        show_backend_error(&this, "Couldn’t change keyboard brightness", &e);
-                        this.reconcile_brightness_after_write_failure();
-                    }
+                if button.is_active()
+                    && let Err(e) = backend::set_keyboard_brightness(level_clone)
+                {
+                    log::error!("Failed to set brightness: {e}");
+                    show_backend_error(&this, "Couldn’t change keyboard brightness", &e);
+                    this.reconcile_brightness_after_write_failure();
                 }
             });
 
@@ -247,10 +247,10 @@ impl AuraPage {
         info_btn.add_css_class("circular");
 
         // Set initial popover text for default mode
-        if let Some(first_mode) = supported_modes.first() {
-            if let Some(help) = mode_help.get(first_mode) {
-                info_popover_label.set_text(help);
-            }
+        if let Some(first_mode) = supported_modes.first()
+            && let Some(help) = mode_help.get(first_mode)
+        {
+            info_popover_label.set_text(help);
         }
 
         mode_group.set_header_suffix(Some(&info_btn));
