@@ -634,39 +634,39 @@ impl SlashPage {
         }
 
         // Load show-on states from D-Bus
-        if let Some(switch) = imp.show_on_boot.borrow().as_ref() {
-            if let Ok(value) = backend::get_slash_show_on_boot() {
-                let _guard = switch.freeze_notify();
-                switch.set_active(value);
-            }
+        if let Some(switch) = imp.show_on_boot.borrow().as_ref()
+            && let Ok(value) = backend::get_slash_show_on_boot()
+        {
+            let _guard = switch.freeze_notify();
+            switch.set_active(value);
         }
 
-        if let Some(switch) = imp.show_on_shutdown.borrow().as_ref() {
-            if let Ok(value) = backend::get_slash_show_on_shutdown() {
-                let _guard = switch.freeze_notify();
-                switch.set_active(value);
-            }
+        if let Some(switch) = imp.show_on_shutdown.borrow().as_ref()
+            && let Ok(value) = backend::get_slash_show_on_shutdown()
+        {
+            let _guard = switch.freeze_notify();
+            switch.set_active(value);
         }
 
-        if let Some(switch) = imp.show_on_sleep.borrow().as_ref() {
-            if let Ok(value) = backend::get_slash_show_on_sleep() {
-                let _guard = switch.freeze_notify();
-                switch.set_active(value);
-            }
+        if let Some(switch) = imp.show_on_sleep.borrow().as_ref()
+            && let Ok(value) = backend::get_slash_show_on_sleep()
+        {
+            let _guard = switch.freeze_notify();
+            switch.set_active(value);
         }
 
-        if let Some(switch) = imp.show_on_battery.borrow().as_ref() {
-            if let Ok(value) = backend::get_slash_show_on_battery() {
-                let _guard = switch.freeze_notify();
-                switch.set_active(value);
-            }
+        if let Some(switch) = imp.show_on_battery.borrow().as_ref()
+            && let Ok(value) = backend::get_slash_show_on_battery()
+        {
+            let _guard = switch.freeze_notify();
+            switch.set_active(value);
         }
 
-        if let Some(switch) = imp.show_battery_warning.borrow().as_ref() {
-            if let Ok(value) = backend::get_slash_show_battery_warning() {
-                let _guard = switch.freeze_notify();
-                switch.set_active(value);
-            }
+        if let Some(switch) = imp.show_battery_warning.borrow().as_ref()
+            && let Ok(value) = backend::get_slash_show_battery_warning()
+        {
+            let _guard = switch.freeze_notify();
+            switch.set_active(value);
         }
 
         // Clear refreshing flag

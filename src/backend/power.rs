@@ -132,10 +132,10 @@ fn parse_profile_state(output: &str) -> Result<ProfileState> {
             if let Some(profile) = line.strip_prefix("Battery profile") {
                 state.on_battery = PowerProfile::from_str(profile.trim())?;
             }
-        } else if line.starts_with("Profile on Battery") {
-            if let Some(profile) = line.strip_prefix("Profile on Battery is ") {
-                state.on_battery = PowerProfile::from_str(profile.trim())?;
-            }
+        } else if line.starts_with("Profile on Battery")
+            && let Some(profile) = line.strip_prefix("Profile on Battery is ")
+        {
+            state.on_battery = PowerProfile::from_str(profile.trim())?;
         }
     }
 

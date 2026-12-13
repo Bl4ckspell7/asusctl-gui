@@ -173,26 +173,24 @@ fn parse_system_info(output: &str) -> Result<SystemInfo> {
 }
 
 fn parse_supported_features(output: &str) -> Result<SupportedFeatures> {
-    let mut features = SupportedFeatures::default();
-
-    // Parse core functions
-    features.has_aura = output.contains("xyz.ljones.Aura");
-    features.has_platform = output.contains("xyz.ljones.Platform");
-    features.has_fan_curves = output.contains("xyz.ljones.FanCurves");
-    features.has_slash = output.contains("xyz.ljones.Slash");
-    features.has_armoury = output.contains("xyz.ljones.AsusArmoury");
-
-    // Parse platform properties
-    features.has_charge_control = output.contains("ChargeControlEndThreshold");
-    features.has_throttle_policy = output.contains("ThrottlePolicy");
+    let mut features = SupportedFeatures {
+        has_aura: output.contains("xyz.ljones.Aura"),
+        has_platform: output.contains("xyz.ljones.Platform"),
+        has_fan_curves: output.contains("xyz.ljones.FanCurves"),
+        has_slash: output.contains("xyz.ljones.Slash"),
+        has_armoury: output.contains("xyz.ljones.AsusArmoury"),
+        has_charge_control: output.contains("ChargeControlEndThreshold"),
+        has_throttle_policy: output.contains("ThrottlePolicy"),
+        ..Default::default()
+    };
 
     // Parse keyboard brightness levels
     let brightness_section = extract_section(output, "Supported Keyboard Brightness:");
     for level in ["Off", "Low", "Med", "High"] {
-        if brightness_section.contains(level) {
-            if let Ok(brightness) = KeyboardBrightness::from_str(level) {
-                features.keyboard_brightness_levels.push(brightness);
-            }
+        if brightness_section.contains(level)
+            && let Ok(brightness) = KeyboardBrightness::from_str(level)
+        {
+            features.keyboard_brightness_levels.push(brightness);
         }
     }
 
@@ -204,10 +202,10 @@ fn parse_supported_features(output: &str) -> Result<SupportedFeatures> {
         if trimmed.is_empty() || trimmed == "[" || trimmed == "]" {
             continue;
         }
-        if let Ok(aura_mode) = AuraMode::from_str(trimmed) {
-            if !features.aura_modes.contains(&aura_mode) {
-                features.aura_modes.push(aura_mode);
-            }
+        if let Ok(aura_mode) = AuraMode::from_str(trimmed)
+            && !features.aura_modes.contains(&aura_mode)
+        {
+            features.aura_modes.push(aura_mode);
         }
     }
 

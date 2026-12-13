@@ -238,10 +238,10 @@ impl AsusctlGuiWindow {
             .build();
 
         // Add ThemeSwitcher as custom child to the popover
-        if let Some(popover) = menu_button.popover() {
-            if let Ok(popover_menu) = popover.downcast::<gtk4::PopoverMenu>() {
-                popover_menu.add_child(&ThemeSwitcher::new(), "themeswitcher");
-            }
+        if let Some(popover) = menu_button.popover()
+            && let Ok(popover_menu) = popover.downcast::<gtk4::PopoverMenu>()
+        {
+            popover_menu.add_child(&ThemeSwitcher::new(), "themeswitcher");
         }
 
         // Create sidebar toolbar view with header

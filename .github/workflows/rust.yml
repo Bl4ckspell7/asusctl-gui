@@ -54,3 +54,6 @@ jobs:
 
       - name: Run tests
         run: cargo test
+
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
