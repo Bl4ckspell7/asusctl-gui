@@ -184,11 +184,13 @@ fn parse_supported_features(output: &str) -> Result<SupportedFeatures> {
         ..Default::default()
     };
 
-    // Parse keyboard brightness levels
+    // Parse keyboard brightness levels as whole items, so "High" never matches
+    // "Highlight". Splitting on ',' also reads a list printed on one line.
     let brightness_section = extract_section(output, "Supported Keyboard Brightness:");
-    for level in ["Off", "Low", "Med", "High"] {
-        if brightness_section.contains(level)
-            && let Ok(brightness) = KeyboardBrightness::from_str(level)
+    for item in brightness_section.split([',', '\n']) {
+        let item = item.trim().trim_matches(['[', ']']).trim();
+        if let Ok(brightness) = KeyboardBrightness::from_str(item)
+            && !features.keyboard_brightness_levels.contains(&brightness)
         {
             features.keyboard_brightness_levels.push(brightness);
         }
@@ -236,6 +238,17 @@ fn extract_section(output: &str, header: &str) -> String {
         }
 
         if in_section {
+            // asusctl prints the list on the lines after the header. Anything
+            // else means there is no list: stop before reading the next section.
+            if section.is_empty() {
+                if line.trim().is_empty() {
+                    continue;
+                }
+                if !line.trim_start().starts_with('[') {
+                    break;
+                }
+            }
+
             // Track bracket depth to know when section ends
             bracket_depth += line.matches('[').count() as i32;
             bracket_depth -= line.matches(']').count() as i32;
