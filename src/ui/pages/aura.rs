@@ -248,12 +248,7 @@ impl AuraPage {
         info_btn.add_css_class("flat");
         info_btn.add_css_class("circular");
 
-        // Set initial popover text for default mode
-        if let Some(first_mode) = supported_modes.first()
-            && let Some(help) = mode_help.get(first_mode)
-        {
-            info_popover_label.set_text(help);
-        }
+        show_mode_help(&mode_help, initial_mode, &info_popover_label, &info_btn);
 
         mode_group.set_header_suffix(Some(&info_btn));
 
@@ -261,13 +256,12 @@ impl AuraPage {
             let this = self.clone();
             let modes = supported_modes.clone();
             let help_map = mode_help.clone();
+            let info_btn = info_btn.clone();
             mode_combo.connect_selected_notify(move |combo| {
                 let idx = combo.selected() as usize;
                 if let Some(&mode) = modes.get(idx) {
                     *this.imp().selected_mode.borrow_mut() = mode;
-                    if let Some(help) = help_map.get(&mode) {
-                        info_popover_label.set_text(help);
-                    }
+                    show_mode_help(&help_map, mode, &info_popover_label, &info_btn);
                     this.update_mode_visibility();
                     if !*this.imp().refreshing.borrow() {
                         this.apply_aura();
@@ -866,6 +860,25 @@ impl AuraPage {
                     log::error!("Failed to get Aura power states: {e}");
                 }
             }
+        }
+    }
+}
+
+/// Hide the help button for a mode without help, so it never shows another mode's text.
+fn show_mode_help(
+    help: &std::collections::HashMap<AuraMode, String>,
+    mode: AuraMode,
+    label: &gtk4::Label,
+    button: &gtk4::MenuButton,
+) {
+    match help.get(&mode) {
+        Some(text) => {
+            label.set_text(text);
+            button.set_visible(true);
+        }
+        None => {
+            button.popdown();
+            button.set_visible(false);
         }
     }
 }
