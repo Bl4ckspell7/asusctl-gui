@@ -445,9 +445,9 @@ fn test_slash_mode_default() {
 #[test]
 fn test_profile_state_default() {
     let state = ProfileState::default();
-    assert_eq!(state.active, PowerProfile::Balanced);
-    assert_eq!(state.on_ac, PowerProfile::Balanced);
-    assert_eq!(state.on_battery, PowerProfile::Balanced);
+    assert_eq!(state.active, None);
+    assert_eq!(state.on_ac, None);
+    assert_eq!(state.on_battery, None);
 }
 
 // ------------------------------------------------------------------------

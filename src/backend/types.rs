@@ -72,6 +72,9 @@ impl FromStr for PowerProfile {
     fn from_str(s: &str) -> Result<Self> {
         match s.to_lowercase().as_str() {
             "quiet" => Ok(Self::Quiet),
+            // asusd reports and writes LowPower in place of Quiet on devices
+            // without a quiet platform profile.
+            "lowpower" | "low-power" => Ok(Self::Quiet),
             "balanced" => Ok(Self::Balanced),
             "performance" => Ok(Self::Performance),
             _ => Err(AsusctlError::ParseError(format!(
@@ -81,11 +84,13 @@ impl FromStr for PowerProfile {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+/// `None` = missing from the output, or a profile this app doesn't offer
+/// (e.g. asusd's `Custom`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ProfileState {
-    pub active: PowerProfile,
-    pub on_ac: PowerProfile,
-    pub on_battery: PowerProfile,
+    pub active: Option<PowerProfile>,
+    pub on_ac: Option<PowerProfile>,
+    pub on_battery: Option<PowerProfile>,
 }
 
 // ============================================================================

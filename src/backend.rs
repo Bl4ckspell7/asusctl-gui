@@ -40,7 +40,7 @@ pub(crate) use error::AsusctlError;
 // Re-export types actually used by UI
 pub use types::{
     AuraDirection, AuraMode, AuraPowerState, AuraPowerZone, AuraSpeed, GpuMode, KeyboardBrightness,
-    PowerProfile, SlashMode, SupportedFeatures,
+    PowerProfile, ProfileState, SlashMode, SupportedFeatures,
 };
 
 // Re-export system functions
