@@ -4,7 +4,7 @@ use gtk4::glib::prelude::ObjectExt;
 use gtk4::prelude::*;
 use gtk4::subclass::prelude::*;
 use libadwaita as adw;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use crate::backend::{self, PowerProfile, ProfileState};
 use crate::ui::{Refreshable, show_backend_error};
@@ -100,6 +100,10 @@ mod imp {
         pub battery_combo: RefCell<Option<adw::ComboRow>>,
         pub charge_preset_group: RefCell<Option<adw::ToggleGroup>>,
         pub charge_scale: RefCell<Option<gtk4::Scale>>,
+        /// Last values read from or written to asusd, restored when a write
+        /// fails and the re-read fails too.
+        pub confirmed_profiles: Cell<ProfileState>,
+        pub confirmed_charge_limit: Cell<Option<u8>>,
         pub refreshing: RefCell<bool>,
     }
 
@@ -222,15 +226,19 @@ impl PowerPage {
             let profile_clone = profile;
             let this = self.clone();
             radio.connect_toggled(move |button| {
-                if *this.imp().refreshing.borrow() {
+                if *this.imp().refreshing.borrow() || !button.is_active() {
                     return;
                 }
-                if button.is_active()
-                    && let Err(e) = backend::set_profile(profile_clone)
-                {
-                    log::error!("Failed to set profile: {e}");
-                    show_backend_error(&this, "Couldn’t change the power profile", &e);
-                    this.reconcile_profiles_after_write_failure();
+                match backend::set_profile(profile_clone) {
+                    Ok(()) => this.imp().confirmed_profiles.set(ProfileState {
+                        active: Some(profile_clone),
+                        ..this.imp().confirmed_profiles.get()
+                    }),
+                    Err(e) => {
+                        log::error!("Failed to set profile: {e}");
+                        show_backend_error(&this, "Couldn’t change the power profile", &e);
+                        this.reconcile_profiles_after_write_failure();
+                    }
                 }
             });
 
@@ -274,10 +282,16 @@ impl PowerPage {
                     2 => PowerProfile::Performance,
                     _ => return, // "Other": nothing to write
                 };
-                if let Err(e) = backend::set_profile_ac(profile) {
-                    log::error!("Failed to set AC profile: {e}");
-                    show_backend_error(&this, "Couldn’t change the AC power profile", &e);
-                    this.reconcile_profiles_after_write_failure();
+                match backend::set_profile_ac(profile) {
+                    Ok(()) => this.imp().confirmed_profiles.set(ProfileState {
+                        on_ac: Some(profile),
+                        ..this.imp().confirmed_profiles.get()
+                    }),
+                    Err(e) => {
+                        log::error!("Failed to set AC profile: {e}");
+                        show_backend_error(&this, "Couldn’t change the AC power profile", &e);
+                        this.reconcile_profiles_after_write_failure();
+                    }
                 }
             });
         }
@@ -315,10 +329,16 @@ impl PowerPage {
                     2 => PowerProfile::Performance,
                     _ => return, // "Other": nothing to write
                 };
-                if let Err(e) = backend::set_profile_battery(profile) {
-                    log::error!("Failed to set battery profile: {e}");
-                    show_backend_error(&this, "Couldn’t change the battery power profile", &e);
-                    this.reconcile_profiles_after_write_failure();
+                match backend::set_profile_battery(profile) {
+                    Ok(()) => this.imp().confirmed_profiles.set(ProfileState {
+                        on_battery: Some(profile),
+                        ..this.imp().confirmed_profiles.get()
+                    }),
+                    Err(e) => {
+                        log::error!("Failed to set battery profile: {e}");
+                        show_backend_error(&this, "Couldn’t change the battery power profile", &e);
+                        this.reconcile_profiles_after_write_failure();
+                    }
                 }
             });
         }
@@ -434,6 +454,7 @@ impl PowerPage {
     fn apply_profile_state(&self, state: ProfileState) {
         let imp = self.imp();
         *imp.refreshing.borrow_mut() = true;
+        imp.confirmed_profiles.set(state);
 
         {
             let radios = imp.profile_radios.borrow();
@@ -466,6 +487,7 @@ impl PowerPage {
             Ok(state) => self.apply_profile_state(state),
             Err(e) => {
                 log::error!("Failed to reconcile profile state after write failure: {e}");
+                self.apply_profile_state(self.imp().confirmed_profiles.get());
             }
         }
     }
@@ -473,6 +495,7 @@ impl PowerPage {
     fn apply_charge_limit(&self, limit: u8) {
         let imp = self.imp();
         *imp.refreshing.borrow_mut() = true;
+        imp.confirmed_charge_limit.set(Some(limit));
 
         let current_mode = imp
             .charge_preset_group
@@ -506,6 +529,9 @@ impl PowerPage {
             Ok(limit) => self.apply_charge_limit(limit),
             Err(e) => {
                 log::error!("Failed to reconcile charge limit after write failure: {e}");
+                if let Some(limit) = self.imp().confirmed_charge_limit.get() {
+                    self.apply_charge_limit(limit);
+                }
             }
         }
     }

@@ -25,6 +25,11 @@ mod imp {
         pub show_on_battery: RefCell<Option<adw::SwitchRow>>,
         pub show_battery_warning: RefCell<Option<adw::SwitchRow>>,
         pub confirmed_enabled: Cell<bool>,
+        /// Last values read from or written to asusd, restored when a write
+        /// fails and the re-read fails too.
+        pub confirmed_brightness: Cell<Option<u8>>,
+        pub confirmed_mode: Cell<Option<SlashMode>>,
+        pub confirmed_interval: Cell<Option<u8>>,
         /// Flag to prevent signal handlers from firing during refresh
         pub refreshing: RefCell<bool>,
     }
@@ -194,10 +199,13 @@ impl SlashPage {
                     return;
                 }
                 let value = scale.value() as u8;
-                if let Err(e) = backend::set_slash_brightness(value) {
-                    log::error!("Failed to set slash brightness: {e}");
-                    show_backend_error(&this, "Couldn’t change Slash brightness", &e);
-                    this.reconcile_brightness_after_write_failure();
+                match backend::set_slash_brightness(value) {
+                    Ok(()) => this.imp().confirmed_brightness.set(Some(value)),
+                    Err(e) => {
+                        log::error!("Failed to set slash brightness: {e}");
+                        show_backend_error(&this, "Couldn’t change Slash brightness", &e);
+                        this.reconcile_brightness_after_write_failure();
+                    }
                 }
             });
         }
@@ -246,10 +254,13 @@ impl SlashPage {
                     _ => return,
                 };
 
-                if let Err(e) = backend::set_slash_mode(mode) {
-                    log::error!("Failed to set slash mode: {e}");
-                    show_backend_error(&this, "Couldn’t change the Slash animation", &e);
-                    this.reconcile_mode_after_write_failure();
+                match backend::set_slash_mode(mode) {
+                    Ok(()) => this.imp().confirmed_mode.set(Some(mode)),
+                    Err(e) => {
+                        log::error!("Failed to set slash mode: {e}");
+                        show_backend_error(&this, "Couldn’t change the Slash animation", &e);
+                        this.reconcile_mode_after_write_failure();
+                    }
                 }
             });
         }
@@ -273,10 +284,13 @@ impl SlashPage {
                     return;
                 }
                 let interval = combo.selected() as u8;
-                if let Err(e) = backend::set_slash_interval(interval) {
-                    log::error!("Failed to set slash interval: {e}");
-                    show_backend_error(&this, "Couldn’t change the Slash animation speed", &e);
-                    this.reconcile_interval_after_write_failure();
+                match backend::set_slash_interval(interval) {
+                    Ok(()) => this.imp().confirmed_interval.set(Some(interval)),
+                    Err(e) => {
+                        log::error!("Failed to set slash interval: {e}");
+                        show_backend_error(&this, "Couldn’t change the Slash animation speed", &e);
+                        this.reconcile_interval_after_write_failure();
+                    }
                 }
             });
         }
@@ -429,6 +443,7 @@ impl SlashPage {
     fn apply_brightness(&self, brightness: u8) {
         let imp = self.imp();
         *imp.refreshing.borrow_mut() = true;
+        imp.confirmed_brightness.set(Some(brightness));
 
         if let Some(scale) = imp.brightness_scale.borrow().as_ref() {
             let _guard = scale.freeze_notify();
@@ -443,6 +458,9 @@ impl SlashPage {
             Ok(brightness) => self.apply_brightness(brightness),
             Err(e) => {
                 log::error!("Failed to reconcile Slash brightness after write failure: {e}");
+                if let Some(brightness) = self.imp().confirmed_brightness.get() {
+                    self.apply_brightness(brightness);
+                }
             }
         }
     }
@@ -450,6 +468,7 @@ impl SlashPage {
     fn apply_mode(&self, mode: SlashMode) {
         let imp = self.imp();
         *imp.refreshing.borrow_mut() = true;
+        imp.confirmed_mode.set(Some(mode));
 
         if let Some(combo) = imp.mode_combo.borrow().as_ref() {
             let _guard = combo.freeze_notify();
@@ -464,6 +483,9 @@ impl SlashPage {
             Ok(mode) => self.apply_mode(mode),
             Err(e) => {
                 log::error!("Failed to reconcile Slash mode after write failure: {e}");
+                if let Some(mode) = self.imp().confirmed_mode.get() {
+                    self.apply_mode(mode);
+                }
             }
         }
     }
@@ -471,6 +493,7 @@ impl SlashPage {
     fn apply_interval(&self, interval: u8) {
         let imp = self.imp();
         *imp.refreshing.borrow_mut() = true;
+        imp.confirmed_interval.set(Some(interval));
 
         if let Some(combo) = imp.interval_combo.borrow().as_ref() {
             let _guard = combo.freeze_notify();
@@ -485,6 +508,9 @@ impl SlashPage {
             Ok(interval) => self.apply_interval(interval),
             Err(e) => {
                 log::error!("Failed to reconcile Slash interval after write failure: {e}");
+                if let Some(interval) = self.imp().confirmed_interval.get() {
+                    self.apply_interval(interval);
+                }
             }
         }
     }
@@ -515,6 +541,10 @@ impl SlashPage {
             }
             Err(e) => {
                 log::error!("Failed to reconcile {setting} after write failure: {e}");
+                // The write followed a flip, so the opposite is what was shown before.
+                if let Some(switch) = switch {
+                    self.apply_event_switch(&switch, !switch.is_active());
+                }
             }
         }
     }
@@ -600,6 +630,7 @@ impl SlashPage {
                 Ok(brightness) => {
                     let _guard = scale.freeze_notify();
                     scale.set_value(brightness as f64);
+                    imp.confirmed_brightness.set(Some(brightness));
                 }
                 Err(e) => {
                     log::error!("Failed to get slash brightness: {e}");
@@ -613,6 +644,7 @@ impl SlashPage {
                 Ok(mode) => {
                     let _guard = combo.freeze_notify();
                     combo.set_selected(slash_mode_index(mode));
+                    imp.confirmed_mode.set(Some(mode));
                 }
                 Err(e) => {
                     log::error!("Failed to get slash mode: {e}");
@@ -626,6 +658,7 @@ impl SlashPage {
                 Ok(interval) => {
                     let _guard = combo.freeze_notify();
                     combo.set_selected(interval as u32);
+                    imp.confirmed_interval.set(Some(interval));
                 }
                 Err(e) => {
                     log::error!("Failed to get slash interval: {e}");

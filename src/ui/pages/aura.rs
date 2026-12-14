@@ -70,6 +70,7 @@ mod imp {
         pub power_switches: RefCell<Vec<(AuraPowerZone, [adw::SwitchRow; 4])>>,
         pub selected_mode: RefCell<AuraMode>,
         pub confirmed_mode: Cell<AuraMode>,
+        pub confirmed_brightness: Cell<Option<KeyboardBrightness>>,
         pub last_successful_zone: Cell<u32>,
         pub refreshing: RefCell<bool>,
     }
@@ -181,15 +182,16 @@ impl AuraPage {
             let level_clone = level;
             let this = self.clone();
             btn.connect_clicked(move |button| {
-                if *this.imp().refreshing.borrow() {
+                if *this.imp().refreshing.borrow() || !button.is_active() {
                     return;
                 }
-                if button.is_active()
-                    && let Err(e) = backend::set_keyboard_brightness(level_clone)
-                {
-                    log::error!("Failed to set brightness: {e}");
-                    show_backend_error(&this, "Couldn’t change keyboard brightness", &e);
-                    this.reconcile_brightness_after_write_failure();
+                match backend::set_keyboard_brightness(level_clone) {
+                    Ok(()) => this.imp().confirmed_brightness.set(Some(level_clone)),
+                    Err(e) => {
+                        log::error!("Failed to set brightness: {e}");
+                        show_backend_error(&this, "Couldn’t change keyboard brightness", &e);
+                        this.reconcile_brightness_after_write_failure();
+                    }
                 }
             });
 
@@ -627,6 +629,7 @@ impl AuraPage {
     fn apply_keyboard_brightness(&self, brightness: KeyboardBrightness) {
         let imp = self.imp();
         *imp.refreshing.borrow_mut() = true;
+        imp.confirmed_brightness.set(Some(brightness));
 
         {
             let buttons = imp.brightness_buttons.borrow();
@@ -654,8 +657,22 @@ impl AuraPage {
             Ok(brightness) => self.apply_keyboard_brightness(brightness),
             Err(e) => {
                 log::error!("Failed to reconcile keyboard brightness after write failure: {e}");
+                match self.imp().confirmed_brightness.get() {
+                    Some(brightness) => self.apply_keyboard_brightness(brightness),
+                    None => self.clear_keyboard_brightness(),
+                }
             }
         }
+    }
+
+    /// Show no level when none was ever read or written.
+    fn clear_keyboard_brightness(&self) {
+        let imp = self.imp();
+        *imp.refreshing.borrow_mut() = true;
+        for button in imp.brightness_buttons.borrow().iter() {
+            button.set_active(false);
+        }
+        *imp.refreshing.borrow_mut() = false;
     }
 
     fn apply_aura_power_states(&self, states: &[AuraPowerState]) {
