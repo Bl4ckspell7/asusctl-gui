@@ -70,6 +70,7 @@ mod imp {
         pub power_switches: RefCell<Vec<(AuraPowerZone, [adw::SwitchRow; 4])>>,
         pub selected_mode: RefCell<AuraMode>,
         pub confirmed_mode: Cell<AuraMode>,
+        pub confirmed_brightness: Cell<Option<KeyboardBrightness>>,
         pub last_successful_zone: Cell<u32>,
         pub refreshing: RefCell<bool>,
     }
@@ -181,15 +182,16 @@ impl AuraPage {
             let level_clone = level;
             let this = self.clone();
             btn.connect_clicked(move |button| {
-                if *this.imp().refreshing.borrow() {
+                if *this.imp().refreshing.borrow() || !button.is_active() {
                     return;
                 }
-                if button.is_active()
-                    && let Err(e) = backend::set_keyboard_brightness(level_clone)
-                {
-                    log::error!("Failed to set brightness: {e}");
-                    show_backend_error(&this, "Couldn’t change keyboard brightness", &e);
-                    this.reconcile_brightness_after_write_failure();
+                match backend::set_keyboard_brightness(level_clone) {
+                    Ok(()) => this.imp().confirmed_brightness.set(Some(level_clone)),
+                    Err(e) => {
+                        log::error!("Failed to set brightness: {e}");
+                        show_backend_error(&this, "Couldn’t change keyboard brightness", &e);
+                        this.reconcile_brightness_after_write_failure();
+                    }
                 }
             });
 
@@ -246,12 +248,7 @@ impl AuraPage {
         info_btn.add_css_class("flat");
         info_btn.add_css_class("circular");
 
-        // Set initial popover text for default mode
-        if let Some(first_mode) = supported_modes.first()
-            && let Some(help) = mode_help.get(first_mode)
-        {
-            info_popover_label.set_text(help);
-        }
+        show_mode_help(&mode_help, initial_mode, &info_popover_label, &info_btn);
 
         mode_group.set_header_suffix(Some(&info_btn));
 
@@ -259,13 +256,12 @@ impl AuraPage {
             let this = self.clone();
             let modes = supported_modes.clone();
             let help_map = mode_help.clone();
+            let info_btn = info_btn.clone();
             mode_combo.connect_selected_notify(move |combo| {
                 let idx = combo.selected() as usize;
                 if let Some(&mode) = modes.get(idx) {
                     *this.imp().selected_mode.borrow_mut() = mode;
-                    if let Some(help) = help_map.get(&mode) {
-                        info_popover_label.set_text(help);
-                    }
+                    show_mode_help(&help_map, mode, &info_popover_label, &info_btn);
                     this.update_mode_visibility();
                     if !*this.imp().refreshing.borrow() {
                         this.apply_aura();
@@ -627,6 +623,7 @@ impl AuraPage {
     fn apply_keyboard_brightness(&self, brightness: KeyboardBrightness) {
         let imp = self.imp();
         *imp.refreshing.borrow_mut() = true;
+        imp.confirmed_brightness.set(Some(brightness));
 
         {
             let buttons = imp.brightness_buttons.borrow();
@@ -654,8 +651,22 @@ impl AuraPage {
             Ok(brightness) => self.apply_keyboard_brightness(brightness),
             Err(e) => {
                 log::error!("Failed to reconcile keyboard brightness after write failure: {e}");
+                match self.imp().confirmed_brightness.get() {
+                    Some(brightness) => self.apply_keyboard_brightness(brightness),
+                    None => self.clear_keyboard_brightness(),
+                }
             }
         }
+    }
+
+    /// Show no level when none was ever read or written.
+    fn clear_keyboard_brightness(&self) {
+        let imp = self.imp();
+        *imp.refreshing.borrow_mut() = true;
+        for button in imp.brightness_buttons.borrow().iter() {
+            button.set_active(false);
+        }
+        *imp.refreshing.borrow_mut() = false;
     }
 
     fn apply_aura_power_states(&self, states: &[AuraPowerState]) {
@@ -849,6 +860,25 @@ impl AuraPage {
                     log::error!("Failed to get Aura power states: {e}");
                 }
             }
+        }
+    }
+}
+
+/// Hide the help button for a mode without help, so it never shows another mode's text.
+fn show_mode_help(
+    help: &std::collections::HashMap<AuraMode, String>,
+    mode: AuraMode,
+    label: &gtk4::Label,
+    button: &gtk4::MenuButton,
+) {
+    match help.get(&mode) {
+        Some(text) => {
+            label.set_text(text);
+            button.set_visible(true);
+        }
+        None => {
+            button.popdown();
+            button.set_visible(false);
         }
     }
 }

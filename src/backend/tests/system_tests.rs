@@ -98,6 +98,44 @@ Next section:"#;
     assert!(section.contains("Stars"));
 }
 
+#[test]
+fn test_extract_section_stops_when_no_list_follows() {
+    let output = r#"Supported Keyboard Brightness:
+Supported Aura Modes:
+[
+    Highlight,
+]"#;
+
+    assert!(extract_section(output, "Supported Keyboard Brightness:").is_empty());
+}
+
+#[test]
+fn test_extract_section_empty_list() {
+    let output = r#"Supported Keyboard Brightness:
+[]
+Supported Aura Modes:
+[
+    Static,
+]"#;
+
+    assert_eq!(
+        extract_section(output, "Supported Keyboard Brightness:"),
+        "[]\n"
+    );
+}
+
+#[test]
+fn test_extract_section_skips_blank_lines_before_the_list() {
+    let output = r#"Supported Aura Modes:
+
+[
+    Static,
+]"#;
+
+    let section = extract_section(output, "Supported Aura Modes:");
+    assert!(section.contains("Static"));
+}
+
 // ------------------------------------------------------------------------
 // parse_supported_features Tests
 // ------------------------------------------------------------------------
@@ -178,6 +216,46 @@ Supported Aura Zones:
 }
 
 #[test]
+fn test_parse_supported_features_brightness_matches_whole_items() {
+    let output = r#"Supported Keyboard Brightness:
+[
+    Off,
+    Highlight,
+]"#;
+
+    let features = parse_supported_features(output).unwrap();
+    assert_eq!(
+        features.keyboard_brightness_levels,
+        vec![KeyboardBrightness::Off]
+    );
+}
+
+#[test]
+fn test_parse_supported_features_inline_brightness_does_not_read_aura_modes() {
+    let output = r#"Supported Keyboard Brightness: [Off]
+Supported Aura Modes:
+[
+    Highlight,
+]"#;
+
+    let features = parse_supported_features(output).unwrap();
+    assert!(
+        !features
+            .keyboard_brightness_levels
+            .contains(&KeyboardBrightness::High)
+    );
+}
+
+#[test]
+fn test_parse_supported_features_brightness_on_one_line() {
+    let output = r#"Supported Keyboard Brightness:
+[Off, Low, Med, High]"#;
+
+    let features = parse_supported_features(output).unwrap();
+    assert_eq!(features.keyboard_brightness_levels.len(), 4);
+}
+
+#[test]
 fn test_parse_supported_features_minimal() {
     let output = "xyz.ljones.Aura";
     let features = parse_supported_features(output).unwrap();
@@ -251,4 +329,13 @@ fn test_parse_supported_features_no_duplicate_modes() {
         .filter(|m| **m == AuraMode::Static)
         .count();
     assert_eq!(static_count, 1);
+}
+
+#[test]
+fn test_unquote_strips_one_matching_pair() {
+    assert_eq!(unquote("\"Fedora Linux 43\""), "Fedora Linux 43");
+    assert_eq!(unquote("'Arch Linux'"), "Arch Linux");
+    assert_eq!(unquote("\"Foo Linux 'Edge'\""), "Foo Linux 'Edge'");
+    assert_eq!(unquote("Debian"), "Debian");
+    assert_eq!(unquote("\"mismatched'"), "\"mismatched'");
 }

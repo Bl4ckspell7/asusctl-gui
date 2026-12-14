@@ -4,7 +4,7 @@
 
 - GTK4 4.24+
 - libadwaita 1.10+
-- Rust 1.85+ (edition 2024)
+- Rust 1.92+ (edition 2024)
 - asusctl 6.4.0 or newer installed and configured
 
 ## Cargo

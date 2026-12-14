@@ -16,7 +16,7 @@ use super::types::{PowerProfile, ProfileState};
 /// Get current profile state (active, on AC, on battery) via CLI.
 pub fn get_profile_state() -> Result<ProfileState> {
     let output = run_asusctl(&["profile", "get"])?;
-    parse_profile_state(&output)
+    Ok(parse_profile_state(&output))
 }
 
 /// Set the active power profile using powerprofilesctl (preferred) or asusctl (fallback).
@@ -102,7 +102,9 @@ fn set_profile_ppdctl(profile: PowerProfile) -> Result<()> {
     Ok(())
 }
 
-fn parse_profile_state(output: &str) -> Result<ProfileState> {
+/// An unknown profile (e.g. `Custom`) leaves only its own field `None`, so
+/// the other lines still show.
+fn parse_profile_state(output: &str) -> ProfileState {
     let mut state = ProfileState::default();
 
     for line in output.lines() {
@@ -114,32 +116,43 @@ fn parse_profile_state(output: &str) -> Result<ProfileState> {
                 .strip_prefix("Active profile:")
                 .or_else(|| line.strip_prefix("Active profile is "));
             if let Some(profile) = profile_str {
-                state.active = PowerProfile::from_str(profile.trim())?;
+                state.active = parse_profile(profile);
             }
         }
         // Handle "AC profile Quiet" or "Profile on AC is Quiet" formats
         else if line.starts_with("AC profile") {
             if let Some(profile) = line.strip_prefix("AC profile") {
-                state.on_ac = PowerProfile::from_str(profile.trim())?;
+                state.on_ac = parse_profile(profile);
             }
         } else if line.starts_with("Profile on AC") {
             if let Some(profile) = line.strip_prefix("Profile on AC is ") {
-                state.on_ac = PowerProfile::from_str(profile.trim())?;
+                state.on_ac = parse_profile(profile);
             }
         }
         // Handle "Battery profile Quiet" or "Profile on Battery is Quiet" formats
         else if line.starts_with("Battery profile") {
             if let Some(profile) = line.strip_prefix("Battery profile") {
-                state.on_battery = PowerProfile::from_str(profile.trim())?;
+                state.on_battery = parse_profile(profile);
             }
         } else if line.starts_with("Profile on Battery")
             && let Some(profile) = line.strip_prefix("Profile on Battery is ")
         {
-            state.on_battery = PowerProfile::from_str(profile.trim())?;
+            state.on_battery = parse_profile(profile);
         }
     }
 
-    Ok(state)
+    state
+}
+
+fn parse_profile(value: &str) -> Option<PowerProfile> {
+    match PowerProfile::from_str(value.trim()) {
+        Ok(profile) => Some(profile),
+        Err(e) => {
+            // Debug, not warn: pages refresh every 0.5 s by default.
+            log::debug!("{e}");
+            None
+        }
+    }
 }
 
 #[cfg(test)]

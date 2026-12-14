@@ -2,6 +2,7 @@
 name = "asusctl-gui"
 version = "0.5.1"
 edition = "2024"
+rust-version = "1.92"
 
 [dependencies]
 gtk4 = { version = "0.11.5", features = ["v4_24"] }

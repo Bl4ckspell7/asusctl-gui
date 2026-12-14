@@ -4,9 +4,9 @@ use gtk4::glib::prelude::ObjectExt;
 use gtk4::prelude::*;
 use gtk4::subclass::prelude::*;
 use libadwaita as adw;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
-use crate::backend::{self, PowerProfile};
+use crate::backend::{self, PowerProfile, ProfileState};
 use crate::ui::{Refreshable, show_backend_error};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -100,6 +100,10 @@ mod imp {
         pub battery_combo: RefCell<Option<adw::ComboRow>>,
         pub charge_preset_group: RefCell<Option<adw::ToggleGroup>>,
         pub charge_scale: RefCell<Option<gtk4::Scale>>,
+        /// Last values read from or written to asusd, restored when a write
+        /// fails and the re-read fails too.
+        pub confirmed_profiles: Cell<ProfileState>,
+        pub confirmed_charge_limit: Cell<Option<u8>>,
         pub refreshing: RefCell<bool>,
     }
 
@@ -222,15 +226,19 @@ impl PowerPage {
             let profile_clone = profile;
             let this = self.clone();
             radio.connect_toggled(move |button| {
-                if *this.imp().refreshing.borrow() {
+                if *this.imp().refreshing.borrow() || !button.is_active() {
                     return;
                 }
-                if button.is_active()
-                    && let Err(e) = backend::set_profile(profile_clone)
-                {
-                    log::error!("Failed to set profile: {e}");
-                    show_backend_error(&this, "Couldn’t change the power profile", &e);
-                    this.reconcile_profiles_after_write_failure();
+                match backend::set_profile(profile_clone) {
+                    Ok(()) => this.imp().confirmed_profiles.set(ProfileState {
+                        active: Some(profile_clone),
+                        ..this.imp().confirmed_profiles.get()
+                    }),
+                    Err(e) => {
+                        log::error!("Failed to set profile: {e}");
+                        show_backend_error(&this, "Couldn’t change the power profile", &e);
+                        this.reconcile_profiles_after_write_failure();
+                    }
                 }
             });
 
@@ -271,12 +279,19 @@ impl PowerPage {
                 let profile = match combo.selected() {
                     0 => PowerProfile::Quiet,
                     1 => PowerProfile::Balanced,
-                    _ => PowerProfile::Performance,
+                    2 => PowerProfile::Performance,
+                    _ => return, // "Other": nothing to write
                 };
-                if let Err(e) = backend::set_profile_ac(profile) {
-                    log::error!("Failed to set AC profile: {e}");
-                    show_backend_error(&this, "Couldn’t change the AC power profile", &e);
-                    this.reconcile_profiles_after_write_failure();
+                match backend::set_profile_ac(profile) {
+                    Ok(()) => this.imp().confirmed_profiles.set(ProfileState {
+                        on_ac: Some(profile),
+                        ..this.imp().confirmed_profiles.get()
+                    }),
+                    Err(e) => {
+                        log::error!("Failed to set AC profile: {e}");
+                        show_backend_error(&this, "Couldn’t change the AC power profile", &e);
+                        this.reconcile_profiles_after_write_failure();
+                    }
                 }
             });
         }
@@ -311,12 +326,19 @@ impl PowerPage {
                 let profile = match combo.selected() {
                     0 => PowerProfile::Quiet,
                     1 => PowerProfile::Balanced,
-                    _ => PowerProfile::Performance,
+                    2 => PowerProfile::Performance,
+                    _ => return, // "Other": nothing to write
                 };
-                if let Err(e) = backend::set_profile_battery(profile) {
-                    log::error!("Failed to set battery profile: {e}");
-                    show_backend_error(&this, "Couldn’t change the battery power profile", &e);
-                    this.reconcile_profiles_after_write_failure();
+                match backend::set_profile_battery(profile) {
+                    Ok(()) => this.imp().confirmed_profiles.set(ProfileState {
+                        on_battery: Some(profile),
+                        ..this.imp().confirmed_profiles.get()
+                    }),
+                    Err(e) => {
+                        log::error!("Failed to set battery profile: {e}");
+                        show_backend_error(&this, "Couldn’t change the battery power profile", &e);
+                        this.reconcile_profiles_after_write_failure();
+                    }
                 }
             });
         }
@@ -428,47 +450,33 @@ impl PowerPage {
         }
     }
 
-    fn apply_profile_state(
-        &self,
-        active: PowerProfile,
-        on_ac: PowerProfile,
-        on_battery: PowerProfile,
-    ) {
+    /// A `None` profile shows no radio and "Other" in a combo, never a wrong profile.
+    fn apply_profile_state(&self, state: ProfileState) {
         let imp = self.imp();
         *imp.refreshing.borrow_mut() = true;
+        imp.confirmed_profiles.set(state);
 
         {
             let radios = imp.profile_radios.borrow();
-            let index = match active {
-                PowerProfile::Quiet => 0,
-                PowerProfile::Balanced => 1,
-                PowerProfile::Performance => 2,
-            };
-
             let _guards: Vec<_> = radios.iter().map(|radio| radio.freeze_notify()).collect();
-            if let Some(radio) = radios.get(index) {
-                radio.set_active(true);
+            match state.active {
+                Some(profile) => {
+                    if let Some(radio) = radios.get(profile_index(profile) as usize) {
+                        radio.set_active(true);
+                    }
+                }
+                None => radios.iter().for_each(|radio| radio.set_active(false)),
             }
         }
 
-        if let Some(combo) = imp.ac_combo.borrow().as_ref() {
-            let _guard = combo.freeze_notify();
-            let index = match on_ac {
-                PowerProfile::Quiet => 0,
-                PowerProfile::Balanced => 1,
-                PowerProfile::Performance => 2,
-            };
-            combo.set_selected(index);
-        }
-
-        if let Some(combo) = imp.battery_combo.borrow().as_ref() {
-            let _guard = combo.freeze_notify();
-            let index = match on_battery {
-                PowerProfile::Quiet => 0,
-                PowerProfile::Balanced => 1,
-                PowerProfile::Performance => 2,
-            };
-            combo.set_selected(index);
+        for (combo, profile) in [
+            (&imp.ac_combo, state.on_ac),
+            (&imp.battery_combo, state.on_battery),
+        ] {
+            if let Some(combo) = combo.borrow().as_ref() {
+                let _guard = combo.freeze_notify();
+                show_combo_profile(combo, profile);
+            }
         }
 
         *imp.refreshing.borrow_mut() = false;
@@ -476,9 +484,10 @@ impl PowerPage {
 
     fn reconcile_profiles_after_write_failure(&self) {
         match backend::get_profile_state() {
-            Ok(state) => self.apply_profile_state(state.active, state.on_ac, state.on_battery),
+            Ok(state) => self.apply_profile_state(state),
             Err(e) => {
                 log::error!("Failed to reconcile profile state after write failure: {e}");
+                self.apply_profile_state(self.imp().confirmed_profiles.get());
             }
         }
     }
@@ -486,6 +495,7 @@ impl PowerPage {
     fn apply_charge_limit(&self, limit: u8) {
         let imp = self.imp();
         *imp.refreshing.borrow_mut() = true;
+        imp.confirmed_charge_limit.set(Some(limit));
 
         let current_mode = imp
             .charge_preset_group
@@ -519,6 +529,9 @@ impl PowerPage {
             Ok(limit) => self.apply_charge_limit(limit),
             Err(e) => {
                 log::error!("Failed to reconcile charge limit after write failure: {e}");
+                if let Some(limit) = self.imp().confirmed_charge_limit.get() {
+                    self.apply_charge_limit(limit);
+                }
             }
         }
     }
@@ -533,7 +546,7 @@ impl PowerPage {
 
         // Get current profile state via CLI (more reliable mapping)
         match backend::get_profile_state() {
-            Ok(state) => self.apply_profile_state(state.active, state.on_ac, state.on_battery),
+            Ok(state) => self.apply_profile_state(state),
             Err(e) => {
                 log::error!("Failed to get profile state: {e}");
             }
@@ -548,6 +561,40 @@ impl PowerPage {
                 }
             }
         }
+    }
+}
+
+/// Number of profiles the combos offer.
+const PROFILE_COUNT: u32 = 3;
+
+/// An AdwComboRow can't show "nothing selected", so a `None` profile selects
+/// an "Other" item that exists only while asusd reports such a profile.
+fn show_combo_profile(combo: &adw::ComboRow, profile: Option<PowerProfile>) {
+    let Some(list) = combo.model().and_downcast::<gtk4::StringList>() else {
+        return;
+    };
+    match profile {
+        Some(profile) => {
+            combo.set_selected(profile_index(profile));
+            if list.n_items() > PROFILE_COUNT {
+                list.remove(PROFILE_COUNT);
+            }
+        }
+        None => {
+            if list.n_items() == PROFILE_COUNT {
+                list.append("Other");
+            }
+            combo.set_selected(PROFILE_COUNT);
+        }
+    }
+}
+
+/// Position in the radio list and in the AC/battery combos.
+const fn profile_index(profile: PowerProfile) -> u32 {
+    match profile {
+        PowerProfile::Quiet => 0,
+        PowerProfile::Balanced => 1,
+        PowerProfile::Performance => 2,
     }
 }
 
