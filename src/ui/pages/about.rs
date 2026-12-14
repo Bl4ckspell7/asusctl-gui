@@ -113,12 +113,12 @@ impl AboutPage {
 
         let distro_row = adw::ActionRow::builder()
             .title("Distribution")
-            .subtitle(backend::get_distro())
+            .subtitle(Self::or_unknown(&backend::get_distro()))
             .build();
 
         let kernel_row = adw::ActionRow::builder()
             .title("Kernel Version")
-            .subtitle(backend::get_kernel_version())
+            .subtitle(Self::or_unknown(&backend::get_kernel_version()))
             .build();
 
         laptop_group.add(&model_row);
@@ -172,7 +172,8 @@ impl AboutPage {
         self.append(&features_group);
     }
 
-    /// Fall back to "Unknown" for DMI fields the firmware left empty.
+    /// Fall back to "Unknown" for values that couldn't be read (empty DMI
+    /// fields, no os-release name, no kernel version).
     fn or_unknown(value: &str) -> &str {
         if value.is_empty() { "Unknown" } else { value }
     }

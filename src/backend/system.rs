@@ -41,10 +41,18 @@ pub fn get_distro() -> String {
         .unwrap_or_default();
     for line in content.lines() {
         if let Some(value) = line.strip_prefix("PRETTY_NAME=") {
-            return value.trim_matches('"').to_string();
+            return unquote(value).to_string();
         }
     }
     String::new()
+}
+
+/// Strip one pair of matching quotes; os-release allows single or double.
+fn unquote(value: &str) -> &str {
+    ['"', '\'']
+        .into_iter()
+        .find_map(|quote| value.strip_prefix(quote)?.strip_suffix(quote))
+        .unwrap_or(value)
 }
 
 /// Detect available features once and cache the result for the process lifetime.

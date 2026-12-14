@@ -330,3 +330,12 @@ fn test_parse_supported_features_no_duplicate_modes() {
         .count();
     assert_eq!(static_count, 1);
 }
+
+#[test]
+fn test_unquote_strips_one_matching_pair() {
+    assert_eq!(unquote("\"Fedora Linux 43\""), "Fedora Linux 43");
+    assert_eq!(unquote("'Arch Linux'"), "Arch Linux");
+    assert_eq!(unquote("\"Foo Linux 'Edge'\""), "Foo Linux 'Edge'");
+    assert_eq!(unquote("Debian"), "Debian");
+    assert_eq!(unquote("\"mismatched'"), "\"mismatched'");
+}
