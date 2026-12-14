@@ -594,6 +594,24 @@ impl SlashPage {
         );
     }
 
+    /// Load one show-on switch during `refresh_data`, which already set `refreshing`.
+    fn load_event_switch(
+        slot: &RefCell<Option<adw::SwitchRow>>,
+        read: fn() -> Result<bool, AsusctlError>,
+        setting: &str,
+    ) {
+        let Some(switch) = slot.borrow().clone() else {
+            return;
+        };
+        match read() {
+            Ok(value) => {
+                let _guard = switch.freeze_notify();
+                switch.set_active(value);
+            }
+            Err(e) => log::error!("Failed to get {setting}: {e}"),
+        }
+    }
+
     /// Refresh/reload all data on this page
     fn refresh_data(&self) {
         let imp = self.imp();
@@ -667,40 +685,31 @@ impl SlashPage {
         }
 
         // Load show-on states from D-Bus
-        if let Some(switch) = imp.show_on_boot.borrow().as_ref()
-            && let Ok(value) = backend::get_slash_show_on_boot()
-        {
-            let _guard = switch.freeze_notify();
-            switch.set_active(value);
-        }
-
-        if let Some(switch) = imp.show_on_shutdown.borrow().as_ref()
-            && let Ok(value) = backend::get_slash_show_on_shutdown()
-        {
-            let _guard = switch.freeze_notify();
-            switch.set_active(value);
-        }
-
-        if let Some(switch) = imp.show_on_sleep.borrow().as_ref()
-            && let Ok(value) = backend::get_slash_show_on_sleep()
-        {
-            let _guard = switch.freeze_notify();
-            switch.set_active(value);
-        }
-
-        if let Some(switch) = imp.show_on_battery.borrow().as_ref()
-            && let Ok(value) = backend::get_slash_show_on_battery()
-        {
-            let _guard = switch.freeze_notify();
-            switch.set_active(value);
-        }
-
-        if let Some(switch) = imp.show_battery_warning.borrow().as_ref()
-            && let Ok(value) = backend::get_slash_show_battery_warning()
-        {
-            let _guard = switch.freeze_notify();
-            switch.set_active(value);
-        }
+        Self::load_event_switch(
+            &imp.show_on_boot,
+            backend::get_slash_show_on_boot,
+            "Slash show-on-boot state",
+        );
+        Self::load_event_switch(
+            &imp.show_on_shutdown,
+            backend::get_slash_show_on_shutdown,
+            "Slash show-on-shutdown state",
+        );
+        Self::load_event_switch(
+            &imp.show_on_sleep,
+            backend::get_slash_show_on_sleep,
+            "Slash show-on-sleep state",
+        );
+        Self::load_event_switch(
+            &imp.show_on_battery,
+            backend::get_slash_show_on_battery,
+            "Slash show-on-battery state",
+        );
+        Self::load_event_switch(
+            &imp.show_battery_warning,
+            backend::get_slash_show_battery_warning,
+            "Slash battery-warning state",
+        );
 
         // Clear refreshing flag
         *imp.refreshing.borrow_mut() = false;
