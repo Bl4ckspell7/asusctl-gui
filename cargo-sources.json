@@ -171,14 +171,14 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://static.crates.io/crates/env_logger/env_logger-0.11.12.crate",
-        "sha256": "82bdfc6e01c305a3ea46ed815b06ac0b379d7c5eac588fa4464048d731c4dcdf",
-        "dest": "cargo/vendor/env_logger-0.11.12"
+        "url": "https://static.crates.io/crates/env_logger/env_logger-0.11.13.crate",
+        "sha256": "75847ee931171ade8f5ed56a733d210d192a925283b9f32a7cff9d50cd82fe47",
+        "dest": "cargo/vendor/env_logger-0.11.13"
     },
     {
         "type": "inline",
-        "contents": "{\"package\": \"82bdfc6e01c305a3ea46ed815b06ac0b379d7c5eac588fa4464048d731c4dcdf\", \"files\": {}}",
-        "dest": "cargo/vendor/env_logger-0.11.12",
+        "contents": "{\"package\": \"75847ee931171ade8f5ed56a733d210d192a925283b9f32a7cff9d50cd82fe47\", \"files\": {}}",
+        "dest": "cargo/vendor/env_logger-0.11.13",
         "dest-filename": ".cargo-checksum.json"
     },
     {
