@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.2] - 2026-12-20
+
+### Bug Fixes
+
+- *(power)* Show unknown asusctl profiles as unset instead of failing
+- *(ui)* Restore the last confirmed value when a write and its re-read fail
+- *(aura)* Hide the mode help button when a mode has no help
+- *(slash)* Log failed show-on state reads
+- *(system)* Match keyboard brightness levels as whole words
+- *(about)* Show Unknown for missing distribution and kernel
+
 ## [0.5.1] - 2026-11-04
 
 ### Features
@@ -17,6 +28,7 @@ All notable changes to this project will be documented in this file.
 
 - Mention the boot sound in README and app metadata
 - Refresh screenshots
+
 ## [0.5.0] - 2026-11-03
 
 ### Features
@@ -30,6 +42,7 @@ All notable changes to this project will be documented in this file.
 
 - Mention GPU switching in README and app metadata
 - Mention Aura lighting states in README
+
 ## [0.4.3] - 2026-10-10
 
 ### Features
@@ -39,16 +52,19 @@ All notable changes to this project will be documented in this file.
 ### Bug Fixes
 
 - *(app)* Raise existing window instead of opening a second one
+
 ## [0.4.2] - 2026-09-18
 
 ### Bug Fixes
 
 - *(ui)* Round sliders to integers while dragging
+
 ## [0.4.0] - 2026-09-13
 
 ### Features
 
 - *(ui)* Add charge limit presets
+
 ## [0.3.0] - 2026-09-10
 
 ### Features
@@ -67,6 +83,7 @@ All notable changes to this project will be documented in this file.
 ### Documentation
 
 - Require asusctl 6.4.0 or newer
+
 ## [0.2.0] - 2026-07-29
 
 ### Features
@@ -75,6 +92,7 @@ All notable changes to this project will be documented in this file.
 - *(backend)* Read DMI info from sysfs
 - *(about)* Show BIOS, vendors and serial number
 - *(about)* Add copy button for revealed serial
+
 ## [0.1.2] - 2026-07-10
 
 ### Bug Fixes
@@ -84,6 +102,7 @@ All notable changes to this project will be documented in this file.
 ### Documentation
 
 - *(readme)* Update asusctl links to GitHub
+
 ## [0.1.1] - 2026-06-02
 
 ### Bug Fixes
@@ -95,6 +114,7 @@ All notable changes to this project will be documented in this file.
 
 - *(readme)* Point install to GitHub releases
 - Correct DEVELOPMENT.md prerequisite versions
+
 ## [0.1.0] - 2026-06-02
 
 ### Features
@@ -176,4 +196,3 @@ All notable changes to this project will be documented in this file.
 
 - Use correct website url
 - Add sections Acknowledgements & License
-
