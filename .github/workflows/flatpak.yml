@@ -13,7 +13,7 @@ jobs:
     flatpak:
         runs-on: ubuntu-latest
         container:
-            image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51@sha256:c9ef2bd7f2458a5c9066ad991017f3b7545f8ba6cffdac262f0785f952ff682f
+            image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51@sha256:5ac08dbf95229a4732aa184218c2dd0b314796cb8f755e61aa1cfe9b9b281da5
             options: --privileged
 
         steps:
