@@ -12,6 +12,7 @@ pub use window::AsusctlGuiWindow;
 pub(crate) use toast::show_backend_error;
 
 use std::fmt;
+use std::str::FromStr;
 
 /// Trait for pages that can refresh their data
 pub trait Refreshable {
@@ -96,10 +97,10 @@ impl Page {
     }
 }
 
-impl TryFrom<&str> for Page {
-    type Error = ();
+impl FromStr for Page {
+    type Err = ();
 
-    fn try_from(s: &str) -> Result<Self, Self::Error> {
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
             "about" => Ok(Page::About),
             "aura" => Ok(Page::Aura),
@@ -131,9 +132,9 @@ mod tests {
                 Some(*page),
                 "{page} from_index"
             );
-            assert_eq!(Page::try_from(page.as_str()), Ok(*page), "{page} try_from");
+            assert_eq!(page.as_str().parse(), Ok(*page), "{page} parse");
         }
         assert_eq!(Page::from_index(Page::ALL.len() as u32), None);
-        assert_eq!(Page::try_from("unknown"), Err(()));
+        assert_eq!("unknown".parse::<Page>(), Err(()));
     }
 }

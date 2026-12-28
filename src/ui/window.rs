@@ -127,7 +127,7 @@ impl AsusctlGuiWindow {
             return;
         };
 
-        let Ok(page) = Page::try_from(name.as_str()) else {
+        let Ok(page) = name.parse::<Page>() else {
             return;
         };
 
@@ -411,10 +411,10 @@ impl AsusctlGuiWindow {
         // Determine startup page
         let startup_page = if settings.boolean("restore-last-page") {
             let last_page_str = settings.string("last-page");
-            Page::try_from(last_page_str.as_str()).unwrap_or_default()
+            last_page_str.parse::<Page>().unwrap_or_default()
         } else {
             let startup_page_str = settings.string("startup-page");
-            Page::try_from(startup_page_str.as_str()).unwrap_or_default()
+            startup_page_str.parse::<Page>().unwrap_or_default()
         };
 
         // Set initial page
