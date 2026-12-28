@@ -112,7 +112,7 @@ impl PreferencesDialog {
         // Set initial state for startup-page combo and sensitivity
         startup_page_row.set_sensitive(!restore_last);
         let startup_page_str = settings.string("startup-page");
-        let startup_page = Page::try_from(startup_page_str.as_str()).unwrap_or_default();
+        let startup_page = startup_page_str.parse::<Page>().unwrap_or_default();
         startup_page_row.set_selected(startup_page.index());
 
         // Connect restore-last-page switch
