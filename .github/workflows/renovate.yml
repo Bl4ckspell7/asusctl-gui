@@ -43,7 +43,7 @@ jobs:
           token: ${{ secrets.RENOVATE_TOKEN }}
           renovate-image: ghcr.io/renovatebot/renovate
           # renovate: datasource=docker depName=ghcr.io/renovatebot/renovate
-          renovate-version: 45.6.4@sha256:552077ba188ea9baaf4dd6f962cb04cd334f12e55dad653369f402a400040985
+          renovate-version: 45.60.9@sha256:6e5f1112fdb171fe1bfaffc24a4a855cf07bb43be113576dba352a3073e14d51
         env:
           RENOVATE_ALLOWED_COMMANDS: '["^bash scripts/regen-cargo-sources\\.sh$"]'
           LOG_LEVEL: ${{ inputs.logLevel || 'info' }}
